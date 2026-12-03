@@ -1,10 +1,11 @@
-from typing import TypedDict, Annotated
+from typing_extensions import TypedDict
+from typing import Annotated
 from operator import add
 from pydantic import BaseModel, Field
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import Send
 from .models import Brief, Plan, Scene, Assessment
-from .catalog import retrieve
+from .retrieval import retrieve
 from .provider import Model
 
 ROLES = {
@@ -29,6 +30,7 @@ class Parent(TypedDict, total=False):
     plan: dict
     assessments: list
     repair: int
+    selected: list
     issues: list
     status: str
     trace: Annotated[list,add]
@@ -52,7 +54,7 @@ def child_graph(model, evaluator=False):
                 output={"score":None,"issues":[],"note":"Offline mode: independent semantic evaluation unavailable"}
         else:
             if model.live:
-                output=model.ask("Creative specialist: "+instruction+". Return recommendation.",context,Note).model_dump()
+                output=model.ask("Creative specialist: "+instruction+". Return recommendation.",context,Note,tool_scope="evidence" if role in ("retrieval","lore","timeline","explanation") else "memory" if role in ("continuity","memory","character","world") else "brief").model_dump()
             else:
                 output={"recommendation":instruction+"; follow the brief, retain original fictional content."}
         return {"results":[{"role":role,**output}]}
@@ -62,7 +64,7 @@ def child_graph(model, evaluator=False):
     g.add_edge("work","join"); g.add_edge("join",END)
     return g.compile()
 
-def build(model=None):
+def build(model=None, checkpointer=None):
     model=model or Model()
     domains={key:child_graph(model) for key in ROLES}
     eval_graph=child_graph(model,True)
@@ -73,8 +75,11 @@ def build(model=None):
     def domain(key):
         def run(s):
             context={k:s.get(k) for k in ("brief","memory","evidence","issues")}
-            out=domains[key].invoke({"context":context,"roles":ROLES[key],"results":[]})
-            return {"craft":out["results"],"trace":[key+":parallel-specialists"]}
+            roles={r:i for r,i in ROLES[key].items() if not s.get("selected") or r in s["selected"]}
+            out=domains[key].invoke({"context":context,"roles":roles,"results":[]})
+            merged={n["role"]:n for n in s.get("craft",[])}
+            merged.update({n["role"]:n for n in out["results"]})
+            return {"craft":list(merged.values()),"trace":[key+":parallel-specialists"]}
         return run
     def director(s):
         b=Brief.model_validate(s["brief"])
@@ -108,15 +113,20 @@ def build(model=None):
         if not s["issues"]: return "ready"
         if s.get("repair",0)>=2 or not s["brief"]["rights_attested"] or s["brief"]["universe"]!="original": return "reject"
         return "repair"
+    def repair_node(s):
+        roles=ROLES[s["brief"]["mode"]]
+        hints={"continuity":("continuity","world","character","timeline","memory","series"),"cinematic":("camera","pacing","editor","vertical","director"),"narrative":("story","screenwriter","branch","ending","trailer"),"safety":("casting","archive","franchise","spoiler")}
+        selected={r for issue in s["issues"] for name,targets in hints.items() if issue.startswith(name+":") for r in targets if r in roles}
+        return {"repair":s.get("repair",0)+1,"selected":sorted(selected),"trace":["repair:"+(",".join(sorted(selected)) or "all")]}
     g=StateGraph(Parent)
     g.add_node("supervisor",supervisor)
     for key in ROLES:
         g.add_node(key,domain(key)); g.add_edge(key,"director")
     g.add_node("director",director); g.add_node("evaluate",evaluate)
-    g.add_node("repair",lambda s:{"repair":s.get("repair",0)+1,"trace":["repair:replan"]})
+    g.add_node("replan",repair_node)
     g.add_node("ready",lambda s:{"status":"review_required"})
     g.add_node("reject",lambda s:{"status":"rejected"})
     g.add_edge(START,"supervisor"); g.add_conditional_edges("supervisor",route,{k:k for k in ROLES})
-    g.add_edge("director","evaluate"); g.add_conditional_edges("evaluate",next_step,{"ready":"ready","reject":"reject","repair":"repair"})
-    g.add_edge("repair","supervisor"); g.add_edge("ready",END); g.add_edge("reject",END)
-    return g.compile()
+    g.add_edge("director","evaluate"); g.add_conditional_edges("evaluate",next_step,{"ready":"ready","reject":"reject","repair":"replan"})
+    g.add_edge("replan","supervisor"); g.add_edge("ready",END); g.add_edge("reject",END)
+    return g.compile(checkpointer=checkpointer)

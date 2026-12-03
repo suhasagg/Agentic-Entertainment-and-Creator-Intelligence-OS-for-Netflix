@@ -3,9 +3,9 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.responses import FileResponse
 from .models import Brief, Review, Choice
-from .agents import build
+from .checkpoints import plan as checkpoint_plan
 from . import store
-from .catalog import retrieve
+from .retrieval import retrieve
 
 app=FastAPI(title="Cineverse Cinema Intelligence",version="0.1.0")
 store.init()
@@ -14,7 +14,10 @@ def auth(authorization: str=Header(default="")):
     # Map provisioned random bearer secrets to isolated user IDs. Fail closed.
     tokens=json.loads(os.getenv("CINEVERSE_TOKENS","{}"))
     for owner,token in tokens.items():
-        if token and hmac.compare_digest(authorization,"Bearer "+token): return owner
+        if token and hmac.compare_digest(authorization,"Bearer "+token):
+            from .ops import quota
+            quota(owner)
+            return owner
     raise HTTPException(401,"Authentication required")
 
 def row(db,p,owner):
@@ -48,7 +51,7 @@ def detail(p:str,owner:str=Depends(auth)):
 @app.get("/projects")
 def projects(owner:str=Depends(auth)):
     with store.tx() as db:
-        return [store.unpack(dict(x)) for x in db.execute("SELECT * FROM projects WHERE owner=? ORDER BY rowid DESC LIMIT 50",(owner,))]
+        return [store.unpack(dict(x)) for x in db.execute("SELECT * FROM projects WHERE owner=? ORDER BY id DESC LIMIT 50",(owner,))]
 
 @app.post("/projects/{p}/plan")
 def plan(p:str,owner:str=Depends(auth)):
@@ -57,7 +60,7 @@ def plan(p:str,owner:str=Depends(auth)):
         if r["state"]!="draft": raise HTTPException(409,"Project is not a draft")
         store.save(db,r,data,"planning")
     try:
-        result=build().invoke({"brief":data["brief"],"memory":data.get("memory",{}),"repair":0,"trace":[]},{"recursion_limit":40})
+        result=checkpoint_plan(data["brief"],data.get("memory",{}),p+":"+str(rev)+":"+uuid.uuid4().hex)
     except Exception:
         with store.tx() as db:
             r=row(db,p,owner)
@@ -115,3 +118,11 @@ def media(p:str,owner:str=Depends(auth)):
 @app.get("/catalog")
 def catalog(q:str="",owner:str=Depends(auth)):
     return retrieve(q[:500],[])
+
+from .media_api import router as media_router
+from .ops import install_metrics
+app.include_router(media_router,dependencies=[Depends(auth)])
+# Media router uses the same identity verifier via dependency override.
+from .media_api import identity
+app.dependency_overrides[identity]=auth
+install_metrics(app)
