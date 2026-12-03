@@ -30,7 +30,6 @@ def assemble(plan,assets,portrait,work,target):
         elif voice or music: args+=["-map","0:v","-map","1:a","-af","apad"]
         else:
             # Add uniform silent audio in scenes without generated sound.
-            args+=[]; args[0:0]=[]
             # input options must precede output options
             args=args[:-2]+["-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]+args[-2:]+["-map","0:v","-map","1:a"]
         clip=f"scene-{i}.mp4"

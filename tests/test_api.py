@@ -3,6 +3,7 @@ from cineverse import store
 from cineverse.api import app
 
 def test_lifecycle_and_isolation(tmp_path,monkeypatch):
+    monkeypatch.setattr(store,"ROOT",tmp_path)
     monkeypatch.setattr(store,"DB",tmp_path/"test.db")
     monkeypatch.setenv("CINEVERSE_TOKENS",'{"alice":"secret-a","bob":"secret-b"}')
     monkeypatch.delenv("MODEL_ENDPOINT",raising=False)

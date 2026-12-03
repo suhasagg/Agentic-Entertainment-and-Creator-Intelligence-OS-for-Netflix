@@ -56,8 +56,12 @@ def one(job_id=None):
             name=artifacts.publish(final)
             change(j,"done",artifact=name)
             if os.getenv("S3_BUCKET"): final.unlink(missing_ok=True)
-    except Exception:
-        change(j,"unknown" if state=="submitting" else "polling" if state=="polling_running" and not j.get("remote") is None and isinstance(__import__("sys").exc_info()[1], __import__("httpx").RequestError) else "failed",error="Provider/assembly operation failed; inspect operator logs before retry")
+    except Exception as exc:
+        import httpx, logging
+        logging.getLogger(__name__).warning("Media job %s failed in %s (%s)",j["id"],state,type(exc).__name__)
+        recoverable=state=="polling_running" and bool(j.get("remote")) and isinstance(exc,httpx.RequestError)
+        change(j,"unknown" if state=="submitting" else "polling" if recoverable else "failed",error="Provider/assembly operation failed; inspect operator logs before retry")
+        if recoverable: time.sleep(3)
     return True
 
 if __name__=="__main__":

@@ -4,6 +4,7 @@ from fastapi import FastAPI, HTTPException, Header, Depends
 from fastapi.responses import FileResponse
 from .models import Brief, Review, Choice
 from .checkpoints import plan as checkpoint_plan
+from .review_graph import prepare as prepare_review, decide as checkpoint_review
 from . import store
 from .retrieval import retrieve
 
@@ -63,6 +64,7 @@ def plan(p:str,owner:str=Depends(auth)):
         store.save(db,r,data,"planning")
     try:
         result=checkpoint_plan(data["brief"],data.get("memory",{}),p+":"+str(rev)+":"+uuid.uuid4().hex)
+        if result["status"]=="review_required": prepare_review(p,rev,result["plan"])
     except Exception:
         with store.tx() as db:
             r=row(db,p,owner)
@@ -81,6 +83,8 @@ def review(p:str,body:Review,owner:str=Depends(auth)):
         r=row(db,p,owner); data=json.loads(r["payload"])
         if r["revision"]!=body.revision or r["state"]!="review_required": raise HTTPException(409,"Stale or invalid review")
         if body.approve and not (body.rights_confirmed and data["brief"]["rights_attested"]): raise HTTPException(400,"Rights confirmation required")
+        try: checkpoint_review(p,r["revision"],data["plan"],body.model_dump())
+        except ValueError: raise HTTPException(409,"Conflicting review checkpoint")
         store.save(db,r,data,"approved" if body.approve else "rejected")
         return store.unpack(row(db,p,owner))
 

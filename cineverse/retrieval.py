@@ -1,5 +1,6 @@
 """Optional Neo4j graph and Qdrant semantic seed retrieval; local catalog fallback only when not configured."""
 import os, re
+from contextlib import closing
 from .catalog import retrieve as local_retrieve, NODES, EDGES
 
 def embedding(text):
@@ -24,7 +25,7 @@ def retrieve(query,genres,hops=2):
     tokens=list(set(re.findall(r"[\w-]+",(query+" "+" ".join(genres)).lower())))[:40]
     seeds=[]
     if os.getenv("QDRANT_URL"):
-        with qdrant() as q:
+        with closing(qdrant()) as q:
             points=q.query_points(collection_name="cineverse_original",query=embedding(query+" "+" ".join(genres)),limit=8,with_payload=True).points
             seeds=[p.payload["catalog_id"] for p in points if p.payload and p.payload.get("catalog_id") in NODES]
     with neo4j_driver() as driver:
@@ -53,7 +54,7 @@ def seed():
             d.execute_query("MATCH (a:CineverseNode {id:$a}),(b:CineverseNode {id:$b}) MERGE (a)-[:CINEVERSE_REL {kind:$r}]->(b)",a=a,b=b,r=r,database_=os.getenv("NEO4J_DATABASE","neo4j"))
     if os.getenv("QDRANT_URL"):
         from qdrant_client.models import VectorParams, Distance, PointStruct
-        with qdrant() as q:
+        with closing(qdrant()) as q:
             points=[PointStruct(id=str(uuid.uuid5(uuid.NAMESPACE_URL,"cineverse:"+k)),vector=embedding(n["name"]+" "+" ".join(n.get("genres",[]))),payload={"catalog_id":k}) for k,n in NODES.items()]
             if not q.collection_exists("cineverse_original"):
                 q.create_collection("cineverse_original",vectors_config=VectorParams(size=len(points[0].vector),distance=Distance.COSINE))

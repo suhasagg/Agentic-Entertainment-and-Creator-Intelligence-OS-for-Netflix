@@ -16,13 +16,13 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:8000, enter your configured token, choose an experience and create a brief. Attest rights, inspect the plan and evaluator output, approve the exact revision, then queue a storyboard. Refresh until rendered and load the private video. The worker produces title-card storyboards, not AI-generated cinematic footage.
+Open http://localhost:8000, enter your configured token, choose an experience and create a brief. Attest rights, inspect the plan and evaluator output, approve the exact revision, then queue a storyboard. Refresh until rendered and load the private video. The storyboard route produces title-card MP4s; the separate opt-in asset pipeline generates media through configured hosted models and assembles it into a movie.
 
 For local development install requirements, export the environment variables, run `uvicorn cineverse.api:app` and in a second terminal `python -m cineverse.worker`. Run `python -m pytest -q` for regression tests. The repository does not contain model credentials.
 
 ## Seven entertainment experiences
 
-Each mode invokes its own compiled child graph and five specialist tasks. In live mode each specialist is an independent structured model request; offline mode returns labeled deterministic guidance. The director synthesizes a typed scene plan. All modes are planning workflows, not separate deployed Netflix products.
+Each mode invokes its own compiled child graph and five specialist tasks. In live mode each specialist is an independent structured model request; offline mode returns labeled deterministic guidance. The director synthesizes a typed scene plan. All modes are planning workflows that feed the shared production pipeline, not separate deployed Netflix products.
 
 ### Personalized AI Cinema
 ![Personalized cinema](docs/graphics/03-personalized.svg)
@@ -55,7 +55,7 @@ The synthetic catalog contains titles, characters, locations, eras and a fiction
 ## Hierarchical orchestration and evaluation
 ![Agent runtime](docs/graphics/02-agent-runtime.svg)
 
-The parent StateGraph routes by mode to a separately compiled child graph. A dynamic Send fans out five roles, a list reducer merges results, and fan-in joins before the director executes. Four evaluator tasks then examine narrative, cinematic quality, continuity and safety in parallel. Deterministic checks verify duration, unique scene titles, branch choices, evidence IDs and original-content rights. Live scores below 75 or any reported issue trigger repair; the supervisor can rerun the selected mode at most twice. Missing rights or non-original universe rejects immediately. Unresolved issues reject rather than approve. Offline semantic evaluation is explicitly unavailable (null scores), never fabricated. A successful planning run is review-required, not approved.
+The parent StateGraph routes by mode to a separately compiled child graph. A dynamic Send fans out five roles, a list reducer merges results, and fan-in joins before the director executes. Four evaluator tasks then examine narrative, cinematic quality, continuity and safety in parallel. Deterministic checks verify duration, unique scene titles, branch choices, evidence IDs and original-content rights. Live scores below 75 or any reported issue trigger repair; the supervisor can rerun the selected mode at most twice. Missing rights or non-original universe rejects immediately. Unresolved issues reject rather than approve. Offline semantic evaluation is explicitly unavailable (null scores), never fabricated. A successful planning run is review-required, not approved. A native LangGraph interrupt persists the pending human decision for the exact project, revision and plan digest; the authenticated review route resumes the checkpoint using Command(resume=...).
 
 Model output uses Pydantic validation. Live mode requires a configured HTTPS OpenAI-compatible chat-completions endpoint, API key and model name. Specialists have one scoped read-only function call over brief, memory or evidence; no arbitrary tool execution or provider URLs are supplied by viewers. Context includes the brief, prior branch memory, retrieved graph evidence and specialist findings. Input is untrusted, and human review is required even with passing evaluation. No automated content moderation certification is claimed. At most 45 model requests per run (5 specialists with up to two requests each + director + 4 evaluators per pass, three passes); configure provider spending and rate limits separately.
 
@@ -69,10 +69,10 @@ The SQLite WAL ledger or optional PostgreSQL ledger uses transactions for projec
 
 ## Deployment and scaling
 ![Deployment](docs/graphics/12-deployment.svg)
-Docker Compose runs a non-root API and worker sharing a local volume. The API binds to loopback by default. SQLite is appropriate for a single-host private pilot, not globally distributed concurrent workloads. Planning is synchronous and a crashed planning request or worker can strand a state; inspect the ledger and recover manually before retrying. Redis-backed request quotas and Prometheus metrics are optional. No automatic lease recovery, end-to-end cross-service trace propagation, OIDC or backup automation is provided. Do not expose publicly without those controls, TLS, secret management, dependency locks, load testing and content review.
+Docker Compose runs a non-root API, storyboard worker and media worker sharing a local volume. The API binds to loopback by default. SQLite is appropriate for a single-host private pilot. PostgreSQL is an optional shared ledger, using a correctness-first global transaction lock that is not tuned for Netflix-scale concurrency. Planning is synchronous and a crashed planning request or worker can strand a state; inspect the ledger and recover manually before retrying. Redis-backed request quotas and Prometheus metrics are optional. No automatic lease recovery, end-to-end cross-service trace propagation, OIDC or backup automation is provided. Do not expose publicly without those controls, TLS, secret management, dependency locks, load testing and content review.
 
 ![Scale-out roadmap](docs/graphics/14-scale.svg)
-A future distributed version can replace the ledger with PostgreSQL, use Temporal/Kafka for durable orchestration, store artifacts in encrypted object storage, add Neo4j and vector retrieval, GPU-backed licensed model workers, OpenTelemetry and per-tenant quotas. PostgreSQL, Neo4j, Qdrant and private S3 media adapters are now implemented and optional. Optional Temporal job workflows, Kafka transactional outbox delivery and API OpenTelemetry instrumentation are included. Hosted model providers supply generation compute; a self-hosted GPU fleet is not implemented.
+The optional distributed stack uses PostgreSQL, Temporal job workflows, Kafka outbox delivery, encrypted S3 media, Neo4j/Qdrant retrieval, API OpenTelemetry and Redis request quotas. Hosted GPU model services are configured separately. PostgreSQL, Neo4j, Qdrant and private S3 media adapters are now implemented and optional. Optional Temporal job workflows, Kafka transactional outbox delivery and API OpenTelemetry instrumentation are included. Hosted model providers supply generation compute; a self-hosted GPU fleet is not implemented.
 
 ## Netflix adaptation boundary
 ![Netflix adaptation](docs/graphics/13-netflix.svg)
@@ -114,16 +114,16 @@ Netflix and InterPositive names describe proposed adaptation only; no official e
 | cineverse/worker.py | Durable queue and local FFmpeg render |
 | cineverse/static/index.html | Responsive browser workspace |
 | tests/ | Mode, rights, graph, branch and isolation regression tests |
-| docs/graphics/ | Twenty local, project-specific SVG diagrams |
+| docs/graphics/ | Twenty-one local, project-specific SVG diagrams |
 | .github/workflows/ci.yml | Tests, compile, SVG parse and container build |
 
 ## Verification and limitations
 
-CI is configured to test all seven modes, rights rejection, multi-hop graph evidence, branch memory, idempotency, ownership isolation, stale reviews and Docker build. Tests require installation of the dependencies; CI results should be inspected before claiming a green build. Live model and Netflix-specific integrations are not validated. Production-oriented reference, not a production-certified streaming service.
+CI is configured to test checkpointed human review, all seven modes, rights rejection, multi-hop graph evidence, branch memory, idempotency, ownership isolation, stale reviews and Docker build. Tests require installation of the dependencies; CI results should be inspected before claiming a green build. Live model and Netflix-specific integrations are not validated. Production-oriented reference, not a production-certified streaming service.
 
 ## Extended production pipeline
 
-See [media and infrastructure guide](docs/EXTENDED_RUNTIME.md). Live media is disabled by default. The original storyboard route is unchanged; use the asset APIs to request separately approved spend, inspect job states, assemble generated assets, review the resulting film and export a manual handoff. Native LangGraph checkpoints record per-attempt planning states in SQLite or PostgreSQL. Targeted repair reruns mapped roles and retains unaffected findings. No private Netflix integration is claimed.
+See [media and infrastructure guide](docs/EXTENDED_RUNTIME.md). Live media is disabled by default. The original storyboard route remains available; use the asset APIs to request separately approved spend, inspect job states, assemble generated assets, review the resulting film and export a manual handoff. Native LangGraph checkpoints record per-attempt planning states in SQLite or PostgreSQL. Targeted repair reruns mapped roles and retains unaffected findings. No private Netflix integration is claimed.
 
 ### Media agents and post-production
 
@@ -183,3 +183,25 @@ Run `python -m cineverse.mcp_server` as a local stdio server with a dedicated ow
 | GET /metrics | Internal Prometheus metrics |
 
 See [extended runtime](docs/EXTENDED_RUNTIME.md) and [system design](docs/SYSTEM_DESIGN.md). All hosted-provider, external service and Kubernetes deployments need live acceptance testing. CI is configured for graph, API, governance and actual local FFmpeg regression cases; inspect the Actions run before claiming a green build.
+
+## Complete specialist responsibility matrix
+
+| Domain | Five independently invoked specialist roles |
+|---|---|
+| Personalized cinema | Taste → explicit preferences; Story → arc; Casting → fictional characters; Camera → composition; Pacing → emotional rhythm |
+| Film studio | Screenwriter → acts; Director specialist → vision; Production → locations and props; Sound → narration and score; Editor → coverage |
+| Interactive | Branch → choices; Consequence → outcomes; Continuity → world constraints; Gameplay → accessibility; Ending → resolution |
+| Universe | Lore → source grounding; Timeline → chronology; Character → relationships; Franchise → original boundaries; World → consistency |
+| Nostalgia | Era → visual grammar; Memory → user context; Archive → rights; Story → emotional reflection; Restoration → non-destructive concept |
+| Shorts | Hook → opening; Trailer → spoiler-free beats; Vertical → portrait composition; Caption → accessibility plan; Series → continuity |
+| Discovery | Retrieval → graph paths; Ranking → genre relevance; Diversity → varied results; Explanation → provenance; Spoiler → ending protection |
+
+The master supervisor is deterministic, the director is a separate synthesis call, and four evaluators run independently in parallel. Execution agents are provider adapters, workers and deterministic services rather than autonomous free-running agents. The single scoped tool per specialist prevents arbitrary tool escalation.
+
+![Checkpointed human approval](docs/graphics/21-review-checkpoint.svg)
+
+The native approval graph uses an interrupt and explicit Command resume. The graph thread ID contains project ID, revision and canonical plan digest. A matching completed checkpoint can be reconciled on exact retry; conflicting decisions fail closed. A separate final-film approval remains SQL-backed.
+
+## Release verification
+
+Source files, documentation and diagrams are committed. The previous CI runs reported failure and detailed logs/artifacts were unavailable at the time of this revision. A green build, live provider acceptance, distributed integration testing and security certification have not been established. The code is an engineering reference, not a claim of a fully operational Netflix deployment.
