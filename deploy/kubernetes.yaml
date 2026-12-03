@@ -1,0 +1,53 @@
+# Example manifests. Supply your registry image, secret and ReadWriteMany volume before deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cineverse-api}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: cineverse-api}}
+  template:
+    metadata: {labels: {app: cineverse-api}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+      - name: api
+        image: registry.example/cineverse:release
+        envFrom: [{secretRef: {name: cineverse-config}}]
+        ports: [{containerPort: 8000}]
+        readinessProbe: {httpGet: {path: /health, port: 8000}}
+        livenessProbe: {httpGet: {path: /health, port: 8000}}
+        resources:
+          requests: {cpu: 200m, memory: 256Mi}
+          limits: {cpu: "2", memory: 1Gi}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+        volumeMounts: [{name: media, mountPath: /app/data}]
+      volumes: [{name: media, persistentVolumeClaim: {claimName: cineverse-rwx}}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cineverse-api}
+spec:
+  selector: {app: cineverse-api}
+  ports: [{port: 8000, targetPort: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cineverse-workflow}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: cineverse-workflow}}
+  template:
+    metadata: {labels: {app: cineverse-workflow}}
+    spec:
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+      - name: worker
+        image: registry.example/cineverse:release
+        command: ["python","-m","cineverse.distributed"]
+        envFrom: [{secretRef: {name: cineverse-config}}]
+        resources:
+          requests: {cpu: "1", memory: 512Mi}
+          limits: {cpu: "4", memory: 2Gi}
+        securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}
+        volumeMounts: [{name: media, mountPath: /app/data}]
+      volumes: [{name: media, persistentVolumeClaim: {claimName: cineverse-rwx}}]

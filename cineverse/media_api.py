@@ -56,7 +56,7 @@ def request_asset(p:str,body:Request,owner=Depends(identity)):
             if not src: raise HTTPException(409,"Generate source asset first")
         if body.kind=="assemble":
             all_assets=list(db.execute("SELECT * FROM media_jobs WHERE project=? AND revision=?",(p,body.revision)))
-            if any(a["state"] in ("queued","submitting","polling","running") for a in all_assets): raise HTTPException(409,"Wait for active assets")
+            if any(a["state"] in ("queued","submitting","polling","polling_running","running","unknown") for a in all_assets): raise HTTPException(409,"Wait for active assets")
             for i in range(len(data["plan"]["scenes"])):
                 if not any(a["scene"]==i and a["kind"] in ("image","video","i2v","vfx") and a["state"]=="done" for a in all_assets): raise HTTPException(409,"Every scene needs a completed visual asset")
         else:
@@ -81,7 +81,9 @@ def asset(p:str,j:str,owner=Depends(identity)):
         if not a: raise HTTPException(404,"Asset unavailable")
         name=a["artifact"]
     result=resolve_media(name)
-    return RedirectResponse(result) if isinstance(result,str) else FileResponse(result)
+    if isinstance(result,str): return RedirectResponse(result)
+    if not result.is_file(): raise HTTPException(404,"Artifact missing")
+    return FileResponse(result)
 
 @router.post("/projects/{p}/final-review")
 def final_review(p:str,body:Final,owner=Depends(identity)):

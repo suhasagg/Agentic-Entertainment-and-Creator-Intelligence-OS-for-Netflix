@@ -40,7 +40,9 @@ def create(b:Brief,owner:str=Depends(auth),idempotency_key:str=Header(min_length
             if existing["digest"]!=digest: raise HTTPException(409,"Idempotency key reused with different input")
             return store.unpack(dict(existing))
         p=uuid.uuid4().hex
-        db.execute("INSERT INTO projects VALUES(?,?,?,?,?,?,?)",(p,owner,idempotency_key,digest,1,"draft",json.dumps({"brief":payload,"memory":{}})))
+        saved_taste=db.execute("SELECT payload FROM taste WHERE owner=?",(owner,)).fetchone()
+        memory={"taste":json.loads(saved_taste["payload"])} if saved_taste else {}
+        db.execute("INSERT INTO projects VALUES(?,?,?,?,?,?,?)",(p,owner,idempotency_key,digest,1,"draft",json.dumps({"brief":payload,"memory":memory})))
         store.audit(db,p,"created")
         return store.unpack(store.get(db,p,owner))
 
@@ -89,7 +91,7 @@ def choice(p:str,body:Choice,owner:str=Depends(auth)):
         if r["revision"]!=body.revision or r["state"] not in ("approved","rendered") or data["brief"]["mode"]!="interactive": raise HTTPException(409,"Choice unavailable")
         choices=data["plan"]["choices"]
         if body.index>=len(choices): raise HTTPException(400,"Unknown choice")
-        next_data={"brief":data["brief"],"memory":{"world_bible":data["plan"]["world_bible"],"choice":choices[body.index],"parent_revision":r["revision"]}}
+        next_data={"brief":data["brief"],"memory":{**data.get("memory",{}),"world_bible":data["plan"]["world_bible"],"choice":choices[body.index],"parent_revision":r["revision"],"previous_logline":data["plan"]["logline"],"previous_assessments":data.get("assessments",[])}}
         store.save(db,r,next_data,"draft",r["revision"]+1)
         return store.unpack(row(db,p,owner))
 
@@ -121,8 +123,11 @@ def catalog(q:str="",owner:str=Depends(auth)):
 
 from .media_api import router as media_router
 from .ops import install_metrics
-app.include_router(media_router,dependencies=[Depends(auth)])
+app.include_router(media_router)
 # Media router uses the same identity verifier via dependency override.
 from .media_api import identity
 app.dependency_overrides[identity]=auth
 install_metrics(app)
+
+from .telemetry import install as install_tracing
+install_tracing(app)

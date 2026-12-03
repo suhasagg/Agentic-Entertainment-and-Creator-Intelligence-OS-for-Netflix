@@ -7,14 +7,14 @@ def change(j,state,remote=None,artifact=None,error=None):
     with store.tx() as db:
         db.execute("UPDATE media_jobs SET state=?,remote=COALESCE(?,remote),artifact=COALESCE(?,artifact),error=? WHERE id=?",(state,remote,artifact,error,j["id"]))
 
-def one():
+def one(job_id=None):
     with store.tx() as db:
         # Polling is claimed exclusively; operator can recover polling_running with known remote ID.
-        r=db.execute("SELECT * FROM media_jobs WHERE state IN ('queued','polling') ORDER BY CASE WHEN state='queued' THEN 0 ELSE 1 END,created LIMIT 1").fetchone()
+        r=(db.execute("SELECT * FROM media_jobs WHERE id=? AND state IN ('queued','polling')",(job_id,)) if job_id else db.execute("SELECT * FROM media_jobs WHERE state IN ('queued','polling') ORDER BY CASE WHEN state='queued' THEN 0 ELSE 1 END,created LIMIT 1")).fetchone()
         if not r: return False
         j=dict(r)
         p=db.execute("SELECT * FROM projects WHERE id=?",(j["project"],)).fetchone()
-        if not p or p["revision"]!=j["revision"]:
+        if not p or p["revision"]!=j["revision"] or p["state"] not in ("approved","rendered","queued"):
             db.execute("UPDATE media_jobs SET state='cancelled' WHERE id=?",(j["id"],));return True
         data=json.loads(p["payload"])
         assets=[dict(a) for a in db.execute("SELECT * FROM media_jobs WHERE project=? AND revision=? AND state='done'",(j["project"],j["revision"]))]
@@ -29,6 +29,8 @@ def one():
             if kind=="assemble":
                 assembly.assemble(data["plan"],assets,data["brief"]["mode"]=="shorts",work,dest)
             elif state=="submitting":
+                if os.getenv("MEDIA_LIVE")!="1":
+                    change(j,"failed",error="Live generation disabled");return True
                 scene=data["plan"]["scenes"][j["scene"]]
                 prompt="Original fictional content. World and character continuity: "+data["plan"]["world_bible"]+"; scene: "+scene["action"]+"; camera: "+scene["camera"]+"; audio: "+scene["audio"]
                 source=None
@@ -53,8 +55,9 @@ def one():
             dest.replace(final.resolve())
             name=artifacts.publish(final)
             change(j,"done",artifact=name)
+            if os.getenv("S3_BUCKET"): final.unlink(missing_ok=True)
     except Exception:
-        change(j,"unknown" if state=="submitting" else "failed",error="Provider/assembly operation failed; inspect operator logs before retry")
+        change(j,"unknown" if state=="submitting" else "polling" if state=="polling_running" and not j.get("remote") is None and isinstance(__import__("sys").exc_info()[1], __import__("httpx").RequestError) else "failed",error="Provider/assembly operation failed; inspect operator logs before retry")
     return True
 
 if __name__=="__main__":

@@ -19,9 +19,9 @@ def render_plan(plan, output, portrait=False):
         subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-f","concat","-safe","1","-i",manifest.name,"-c","copy",tmp.name],cwd=d,check=True,timeout=60)
         tmp.replace(output.resolve())
 
-def run_one():
+def run_one(job_id=None):
     with store.tx() as db:
-        j=db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created LIMIT 1").fetchone()
+        j=(db.execute("SELECT * FROM jobs WHERE id=? AND state='queued'",(job_id,)) if job_id else db.execute("SELECT * FROM jobs WHERE state='queued' ORDER BY created LIMIT 1")).fetchone()
         if not j: return False
         j=dict(j)
         r=db.execute("SELECT * FROM projects WHERE id=?",(j["project"],)).fetchone()

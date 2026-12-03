@@ -69,10 +69,10 @@ The SQLite WAL ledger or optional PostgreSQL ledger uses transactions for projec
 
 ## Deployment and scaling
 ![Deployment](docs/graphics/12-deployment.svg)
-Docker Compose runs a non-root API and worker sharing a local volume. The API binds to loopback by default. SQLite is appropriate for a single-host private pilot, not globally distributed concurrent workloads. Planning is synchronous and a crashed planning request or worker can strand a state; inspect the ledger and recover manually before retrying. Redis-backed request quotas and Prometheus metrics are optional. No automatic lease recovery, full distributed tracing, OIDC or backup automation is provided. Do not expose publicly without those controls, TLS, secret management, dependency locks, load testing and content review.
+Docker Compose runs a non-root API and worker sharing a local volume. The API binds to loopback by default. SQLite is appropriate for a single-host private pilot, not globally distributed concurrent workloads. Planning is synchronous and a crashed planning request or worker can strand a state; inspect the ledger and recover manually before retrying. Redis-backed request quotas and Prometheus metrics are optional. No automatic lease recovery, end-to-end cross-service trace propagation, OIDC or backup automation is provided. Do not expose publicly without those controls, TLS, secret management, dependency locks, load testing and content review.
 
 ![Scale-out roadmap](docs/graphics/14-scale.svg)
-A future distributed version can replace the ledger with PostgreSQL, use Temporal/Kafka for durable orchestration, store artifacts in encrypted object storage, add Neo4j and vector retrieval, GPU-backed licensed model workers, OpenTelemetry and per-tenant quotas. PostgreSQL, Neo4j, Qdrant and private S3 media adapters are now implemented and optional. Temporal/Kafka, production GPU orchestration and full tracing require further work.
+A future distributed version can replace the ledger with PostgreSQL, use Temporal/Kafka for durable orchestration, store artifacts in encrypted object storage, add Neo4j and vector retrieval, GPU-backed licensed model workers, OpenTelemetry and per-tenant quotas. PostgreSQL, Neo4j, Qdrant and private S3 media adapters are now implemented and optional. Optional Temporal job workflows, Kafka transactional outbox delivery and API OpenTelemetry instrumentation are included. Hosted model providers supply generation compute; a self-hosted GPU fleet is not implemented.
 
 ## Netflix adaptation boundary
 ![Netflix adaptation](docs/graphics/13-netflix.svg)
@@ -114,7 +114,7 @@ Netflix and InterPositive names describe proposed adaptation only; no official e
 | cineverse/worker.py | Durable queue and local FFmpeg render |
 | cineverse/static/index.html | Responsive browser workspace |
 | tests/ | Mode, rights, graph, branch and isolation regression tests |
-| docs/graphics/ | Fourteen local, project-specific SVG diagrams |
+| docs/graphics/ | Twenty local, project-specific SVG diagrams |
 | .github/workflows/ci.yml | Tests, compile, SVG parse and container build |
 
 ## Verification and limitations
@@ -124,3 +124,62 @@ CI is configured to test all seven modes, rights rejection, multi-hop graph evid
 ## Extended production pipeline
 
 See [media and infrastructure guide](docs/EXTENDED_RUNTIME.md). Live media is disabled by default. The original storyboard route is unchanged; use the asset APIs to request separately approved spend, inspect job states, assemble generated assets, review the resulting film and export a manual handoff. Native LangGraph checkpoints record per-attempt planning states in SQLite or PostgreSQL. Targeted repair reruns mapped roles and retains unaffected findings. No private Netflix integration is claimed.
+
+### Media agents and post-production
+
+![Multimodal production](docs/graphics/15-multimodal.svg)
+
+| Component | Execution contract |
+|---|---|
+| Image generation | Approved scene + shared world bible → normalized PNG |
+| Video generation | Text prompt → normalized silent MP4 |
+| Image-to-video | Completed scene image + prompt → MP4 |
+| VFX | Completed video + edit prompt → MP4 |
+| Voice | Narration prompt → normalized MP3 |
+| Music | Original score prompt → normalized MP3 |
+| Assembly / editor | Per-scene visual precedence, duration, frame rate, portrait/landscape, audio mix and concatenation |
+| Final review | Owner confirms rights after inspecting assembled media; manual handoff only |
+
+These are typed deterministic execution services invoking operator-configured hosted models, not seven extra autonomous LLM agents. Provider jobs record intent before submission and remote prediction ID before polling. Ambiguous submissions stop for operator reconciliation. Generated assets remain private. Final review is distinct from plan approval.
+
+![Continuity](docs/graphics/16-continuity.svg)
+
+The shared world bible and image conditioning support continuity. They do not guarantee facial or character identity across independently generated clips. The UI offers a read-only scene timeline, asset selection and preview, explicit spending confirmation, final review and graph evidence inspection. Interactive choices continue by creating a new project revision; this is not real-time branch streaming or a drag-and-drop nonlinear editor.
+
+### Hybrid retrieval and taste
+
+![Hybrid graph](docs/graphics/17-hybrid-graph.svg)
+
+The optional embedding adapter retrieves Qdrant semantic seed IDs; Neo4j combines these with lexical matches and expands a bounded original-content graph. Evidence is constrained to the synthetic catalog. Taste settings are explicitly saved per owner and copied into a project's memory at creation. The original-content graph, not private Netflix data, is supplied to the director. Prior branch choice, world bible, logline and evaluator findings persist across branch revisions. No collaborative-filtering recommender or private viewer taste graph is claimed.
+
+### Temporal and Kafka
+
+![Durable workflow](docs/graphics/18-durable-runtime.svg)
+
+The optional Temporal worker starts a stable workflow ID per queued SQL job, executes a fenced activity and polls provider state. Activities have no automatic retries for ambiguous mutations. The SQL outbox records project state changes in the same transaction. A separate producer delivers to Kafka, acknowledging each event before marking it sent. Delivery is at least once; consumers must deduplicate event_id. This is not a Kafka consumer-based orchestration system. Crashed running/submitting jobs and terminal workflows require manual recovery.
+
+### MCP and observability
+
+![MCP trust](docs/graphics/19-mcp-trust.svg)
+
+Run `python -m cineverse.mcp_server` as a local stdio server with a dedicated owner token and API URL. Three read-only tools expose catalog paths, project summaries and asset status. Specialist function calls are separately scoped by role and allow exactly one read-only tool round. The model cannot approve, generate paid media or publish. Prometheus HTTP metrics are available, and optional OTLP instrumentation traces API requests. Full workflow tracing and GPU telemetry are not provided.
+
+### Distributed deployment
+
+![Deployment candidate](docs/graphics/20-deployment.svg)
+
+`deploy/compose.distributed.yaml` provides PostgreSQL, Redis, Neo4j and Qdrant services and uses a separately configured Temporal server. `deploy/kubernetes.yaml` provides candidate API/worker deployments; supply your actual image, secret, RWX PVC, service network policy and external infrastructure. Set DATABASE_URL, REDIS_URL, NEO4J credentials, S3 settings and the required external provider settings. Do not run legacy polling workers concurrently with the Temporal worker. The sample does not install a full Kubernetes cluster or provision cloud GPU hardware.
+
+### Additional API routes
+
+| Route | Purpose |
+|---|---|
+| PUT /taste; GET /taste | Save/read explicit owner taste |
+| POST /projects/{id}/assets | Queue generated asset or assembly |
+| GET /projects/{id}/assets | Current-revision asset ledger |
+| GET /projects/{id}/assets/{job} | Authorized media preview |
+| POST /projects/{id}/final-review | Final-film rights approval |
+| GET /projects/{id}/handoff | Approved manual studio handoff |
+| GET /metrics | Internal Prometheus metrics |
+
+See [extended runtime](docs/EXTENDED_RUNTIME.md) and [system design](docs/SYSTEM_DESIGN.md). All hosted-provider, external service and Kubernetes deployments need live acceptance testing. CI is configured for graph, API, governance and actual local FFmpeg regression cases; inspect the Actions run before claiming a green build.

@@ -1,21 +1,30 @@
-# System design and operational notes
+# Cineverse architecture and operational design
 
-## Trust boundary
-Only operator-configured bearer tokens and the server-configured model endpoint are trusted. A creative brief is untrusted data. No model calls execute shell, publish content or authorize spending. Model responses are parsed into schemas. An operator must protect the environment and local data volume. Offline planning does not imply AI semantic review.
+## System context
+Cineverse is a private-pilot, Netflix-oriented original-content system. It does not integrate with Netflix private services or InterPositive. The API receives an authenticated brief, snapshots explicit taste, performs a revision-scoped planning attempt, requires human approval, then accepts individually confirmed provider requests. The final edited film requires a second approval before manual studio handoff.
 
-## Concurrency
-The SQLite BEGIN IMMEDIATE transaction serializes short ledger operations. External model and FFmpeg work run outside transactions. Planning locks the logical state, and completion compares the revision. The unique job constraint prevents duplicate render submission. A worker crash may strand a running job; do not blindly replay before checking for output. Single-host only.
+## Agent runtime
+The parent LangGraph state contains brief, memory, evidence, craft notes, plan, assessments, repair counter and append-only trace reducer. The supervisor routes seven compiled child graphs. Five parallel role tasks per child receive bounded context. Send fan-out and list reducer collect results; director waits for the join. Model specialists can invoke one read-only contextual function with exact name and empty arguments. The director validates a typed Plan. Four independent evaluator tasks return scores and issues. Deterministic gates check duration, unique titles, choice count, rights and evidence IDs. Mapped evaluator findings target relevant roles; unaffected craft notes remain. At most two repairs. Offline output is a template and null evaluator scores, never synthetic model grades.
 
-## Recovery runbook
-Stop API and worker before maintenance. Back up SQLite with its backup API (not a live database file copy), preserve media and check the job and project state. Inspect running jobs and planning rows. For a confirmed terminated process, an operator can reset the appropriate job/project state in a transaction after checking for stale artifacts. No automatic recovery is implemented. Restart and confirm health, project ownership and render paths.
+Checkpoints are written per planning attempt to a separate SQLite database or PostgresSaver. They are persistent but no public resume endpoint is supplied. SQL project state and graph checkpoint state are not atomically committed together. An operator must reconcile interrupted attempts.
 
-## Production acceptance gates
-- Add identity federation, quotas, abuse prevention, retention/deletion and audit retention.
-- Pin and scan dependencies and container digests; use signed releases.
-- Exercise model schema failures, adversarial prompts, queue crashes, storage failure, backup restore and concurrency.
-- Validate licensed provider contracts and human review of actual generated media before publication.
-- Deploy distributed persistence, job leases, tracing and SLOs for multi-host scale.
-- Obtain explicit permission before any Netflix integration; no scraping or reverse-engineering is part of this repository.
+## Memory and retrieval
+Working state is graph checkpointed; episodic history, semantic world bible, explicit taste and reflective assessments are stored in the project ledger. Interactive choice increments revision and carries previous logline, selected choice, world bible and previous assessments. The demonstration graph includes original titles, characters, eras and a fictional universe. Neo4j expands bounded paths from lexical and optional Qdrant semantic seeds; the original-only filter and evidence ID check limit claims. No real Netflix catalog or learned taste model is included.
 
-## Proposed scale-out
-Separate synchronous API from workflow workers; use durable workflow IDs scoped by tenant and revision. Put media in an encrypted object store and stream via authorized short-lived links. Graph retrieval should enforce rights filters before retrieval and preserve evidence provenance. Measure p95 planning latency, queue wait, failed model requests, policy rejection, render failure and per-project cost. These components are design targets, not shipped features.
+## Media data plane
+The job ledger enforces one intent per project/revision/scene/kind. Provider cost confirmation and approved revision are mandatory. A worker records submitting before invoking the configured Replicate model. On success the remote ID is persisted and status is polled; an ambiguous submission is never automatically duplicated. Delivery URL host and byte size are constrained. FFmpeg normalizes artifacts, image-to-video and VFX consume previously generated inputs, and assembly selects VFX > i2v > video > image per scene. It pads/scales frames, mixes voice and music, adds silence when needed and concatenates uniform H.264/AAC clips. S3 is optional for generated artifacts; local storyboard uses shared volume. No self-hosted GPU inference, actor identity guarantee, generated-content classifier or comprehensive rights verification exists.
+
+## Security and state
+Bearer identity is owner-bound. The API checks ownership and current revision on all project and media operations. Redis optional request quota fails closed on outage. No model or MCP tool can spend, approve or publish. SQL uses parameterized inputs and SQLite BEGIN IMMEDIATE or PostgreSQL global advisory transaction lock. The lock preserves simple cross-process correctness but serializes all ledger transactions. Provider and FFmpeg work execute outside transactions. Private S3 uses server-generated object keys, server-side encryption and short-lived presigned URLs. Protect metrics, data volumes, checkpoint data, trace export and credentials. Add OIDC, key rotation, egress policies, media malware sandboxing, legal review and tenant-specific spending limits before public production.
+
+## Asynchronous execution
+Legacy local polling workers are the default. In distributed mode, Temporal starts deterministic job workflow IDs, invokes a claim-fenced activity and sleeps between polls. Activity retries are disabled to avoid ambiguous provider mutations. A crashed submitting/polling_running/running state may need reconciliation; workflow IDs reject duplicate runs. SQL outbox stores events transactionally with state changes. The Kafka producer publishes event_id and marks successful deliveries; a crash after publish can duplicate an event. Downstream consumers must deduplicate. Broker TLS/SASL and topic ACLs are operator responsibilities; default example is private-network only.
+
+## Deployment and validation
+Local compose runs API plus two workers. Distributed compose connects to external Temporal/Kafka and optional S3, with Postgres/Redis/Neo4j/Qdrant services. Kubernetes sample needs a real image, secrets, RWX volume, external services and security configuration. API HTTP telemetry has Prometheus counters/histograms and optional OTLP spans. Readiness is process liveness only. Add dependency-aware readiness, queue lag/cost metrics, worker tracing, SLO alerts, load tests, disaster recovery, lifecycle retention, signed artifacts and pinned dependency locks before certification.
+
+## Runbook
+Stop workers before manual repair. Back up the SQL database with a consistent backup procedure and keep media/checkpoints aligned. Inspect remote prediction IDs before any replay; unknown submits require provider reconciliation. For interrupted polling with known remote ID and confirmed dead worker, an operator can restore polling in SQL and start a new explicitly authorized workflow attempt; avoid duplicating charged requests. Do not reset final approvals or alter completed revisions without an audit record. No automatic recovery UI is provided.
+
+## Acceptance
+Offline CI exercises seven graph modes, branch memory, owner isolation, idempotency, governance, checkpoints and local FFmpeg. Live providers require explicit contract and billing tests, Neo4j/Qdrant seeding and retrieval tests, Postgres concurrency tests, Temporal/Kafka/S3 integration tests, security assessment and user acceptance. Netflix and InterPositive integration require authorization and verified contracts. This repository is an extensible production-oriented implementation, not an assertion of successful deployment or official affiliation.
