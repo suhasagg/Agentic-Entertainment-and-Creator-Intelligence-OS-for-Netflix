@@ -172,6 +172,8 @@ class Studio(Commerce):
             a=self._get(c,"acquisition",key)
             require(a["manifest_hash"]==m["manifest_hash"],"Acquisition mismatch")
             require(m["window_start"]<=date.today().isoformat()<=m["window_end"],"Outside distribution window")
+            from compliance import require_commercial_gate
+            require_commercial_gate(key,video,m["manifest_hash"],"studio",a["buyer"],m["creator"],m["synthetic"],territories=m["territories"],window=[m["window_start"],m["window_end"]])
             return {"type":"private_manual_studio_delivery","submission":m["id"],"manifest_hash":m["manifest_hash"],"video_hash":m["video_hash"],"buyer":a["buyer"],"territories":m["territories"],"languages":m["languages"],"window_start":m["window_start"],"window_end":m["window_end"],"disclosure":m["disclosure"],"provenance":m["provenance"],"branches":m.get("branches",[]),"status":"not_uploaded"}
 
     def studio_receipt(self,d):
