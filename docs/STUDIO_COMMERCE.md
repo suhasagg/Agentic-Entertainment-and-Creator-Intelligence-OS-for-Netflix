@@ -41,13 +41,14 @@ flowchart TD
 
 ## Run
 
-From the repository root, use Python 3.10+ and a private SQLite database outside the checkout. Review underlying legal documents outside the program; do not commit them. Input schemas and fictional examples are in tests/test_studio_commerce.py and tests/test_commerce.py. The operator must verify rights, provenance, consent, the final rendered file and source project/revision independently; this CLI is not automatically wired to the web API or the creative pipeline.
+From the repository root, use Python 3.10+ and a private SQLite database outside the checkout. Review underlying legal documents outside the program; do not commit them. Input schemas and fictional examples are in tests/test_studio_commerce.py and tests/test_commerce.py. The operator must verify rights, provenance, consent, the final rendered file and source project/revision independently; the submit-local command checks the existing owner, current revision, final-film approval and completed local assembly before creating the manifest. External productions use the independently reviewed submit command; neither route changes the web API or enables licensed generation.
 
 ```sh
 python studio_commerce.py --db /private/studio.db property --input property.json
 python studio_commerce.py --db /private/studio.db contract --input contract.json
 python studio_commerce.py --db /private/studio.db rights-graph --query "original world"
 python studio_commerce.py --db /private/studio.db submit --input submission.json --video /private/movie.mp4
+python studio_commerce.py --db /private/studio.db submit-local --input submission.json # alternative for existing approved local assembly
 python studio_commerce.py --db /private/studio.db catalogue
 python studio_commerce.py --db /private/studio.db acquisition --input acquisition.json --video /private/movie.mp4
 python studio_commerce.py --db /private/studio.db handoff-studio --id submission --video /private/movie.mp4
