@@ -205,3 +205,20 @@ The native approval graph uses an interrupt and explicit Command resume. The gra
 ## Release verification
 
 Source files, documentation and diagrams are committed. The previous CI runs reported failure and detailed logs/artifacts were unavailable at the time of this revision. A green build, live provider acceptance, distributed integration testing and security certification have not been established. The code is an engineering reference, not a claim of a fully operational Netflix deployment.
+
+
+## Studio Rights, Acquisition & Talent Economy
+
+![Studio rights and acquisition control plane](docs/graphics/studio-commerce.svg)
+
+The [Studio Rights and Acquisition OS](docs/STUDIO_COMMERCE.md) adds a private, operator-reviewed IP and performer registry, franchise and underlying property graph, territory/language/window-scoped contracts, interactive scene graph checks, provenance and exact final-cut manifests, acquisition agreement records, manual delivery, contractual talent allocations, receipt reconciliation and studio-level analytics. The `submit-local` workflow checks current owner-scoped final-film approval and completed local assembly; licensed external productions may use separately reviewed submissions. The existing generation engine stays original-only.
+
+The [shared commercial creator module](docs/COMMERCIAL_STUDIO.md) additionally provides fictional actor registration, commercial likeness consent, originality proxy, AI disclosure, optional authorized YouTube public upload, platform handoff, creator revenue ledger and private HTML dashboard. These are local operator workflows, not live Netflix distribution or automatic royalty payment. No actual licensed catalogue, digital twin model, external platform acceptance or production certification is claimed.
+
+```mermaid
+flowchart LR
+ A[Rights registry] --> B[Scope and provenance gates] --> C[Final-cut submission] --> D[Acquisition agreement] --> E[Manual delivery]
+ D --> F[Verified studio receipts] --> G[Talent ledger] --> H[Analytics and reconciliation]
+```
+
+Run `python studio_commerce.py --help` and `python commerce.py --help`. Regression fixtures are in `tests/test_studio_commerce.py` and `tests/test_commerce.py`.
