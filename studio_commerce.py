@@ -131,6 +131,24 @@ class Studio(Commerce):
             m["manifest_hash"]=digest(m)
             return self._put(c,"submission",m["id"],m)
 
+    def submit_local(self,d):
+        """Bind an acquisition candidate to the existing owner-scoped final review.
+        Local artifacts only; remote object-store exports use separately reviewed submit.
+        """
+        from cineverse import store
+        from cineverse.artifacts import resolve_media
+        store.init()
+        with store.tx() as db:
+            row=store.get(db,identifier(d["project"]),identifier(d["creator"]))
+            require(row["revision"]==d["revision"],"Stale studio revision")
+            approved=db.execute("SELECT approved FROM final_reviews WHERE project=? AND revision=?",(d["project"],d["revision"])).fetchone()
+            require(approved and approved["approved"]==1,"Existing final-film approval required")
+            a=db.execute("SELECT artifact FROM media_jobs WHERE project=? AND revision=? AND kind='assemble' AND state='done'",(d["project"],d["revision"])).fetchone()
+            require(a and a["artifact"],"Completed assembly required")
+            video=resolve_media(a["artifact"])
+            require(isinstance(video,Path) and video.is_file(),"Only local immutable assembly files supported")
+            return self.submit(dict(d,source="existing_final_review",source_assembly=a["artifact"]),video)
+
     def _validate_submission(self,c,key,video):
         m=self._get(c,"submission",key)
         require(m["video_hash"]==file_hash(video),"Final cut changed")
@@ -216,7 +234,7 @@ class Studio(Commerce):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--db",required=True)
-    p.add_argument("action",choices=["property","contract","withdraw","submit","acquisition","handoff-studio","studio-receipt","studio-settlement","rights-graph","catalogue","studio-dashboard"])
+    p.add_argument("action",choices=["property","contract","withdraw","submit","submit-local","acquisition","handoff-studio","studio-receipt","studio-settlement","rights-graph","catalogue","studio-dashboard"])
     p.add_argument("--input")
     p.add_argument("--video")
     p.add_argument("--id")
