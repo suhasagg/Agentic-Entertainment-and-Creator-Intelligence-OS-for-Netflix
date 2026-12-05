@@ -222,3 +222,10 @@ flowchart LR
 ```
 
 Run `python studio_commerce.py --help` and `python commerce.py --help`. Regression fixtures are in `tests/test_studio_commerce.py` and `tests/test_commerce.py`.
+
+
+## Celebrity Creative Intelligence and Video Analytics
+
+![Video intelligence feedback architecture](docs/graphics/video-intelligence.svg)
+
+The [Video Intelligence module](docs/VIDEO_INTELLIGENCE.md) adds revision-bound video registration, sampled frame/audio quality analysis, authorized aggregate metrics, scene retention, anonymized feedback proxies, reviewed semantic annotations, controlled experiment analysis, lexical creative graph retrieval, historical completion baselines, revenue metrics, private dashboard and human-approved draft refinement. Studio scene retention, interactive branches and franchise analytics from authorized aggregate reports. Use a final approved assembly; no Netflix data integration is implied. Run `python video_intelligence.py --help` and `python -m unittest discover -s tests -p test_video_intelligence.py`. This is a local operator workflow, not a deployed semantic video model, automatic creative optimizer or verified live platform integration. No private viewer profiling or automatic publishing.
