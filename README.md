@@ -1,7 +1,5 @@
 # Cineverse — Agentic Entertainment & Creator Intelligence OS for Netflix
 
-> **README rendering:** Selected repository-hosted static SVG diagrams render inline. Other screenshots and architecture figures are provided as direct links, so opening this page does not load the entire gallery. Workflow source blocks use plain text instead of dynamic Mermaid rendering.
-
 **Independent Netflix-oriented engineering reference · 7 domain subgraphs · 35 creative roles · 4 evaluator roles · grounded entertainment discovery · revision-scoped interactive cinema**
 
 A runnable private-pilot foundation for original cinematic experiences, film planning, fictional universe intelligence, nostalgia, shorts and graph-based discovery. This is not an official Netflix product, affiliation, partnership or integration. No proprietary Netflix services, licensed franchises, celebrity likenesses or private viewer data are supplied.
@@ -27,57 +25,57 @@ For local development install requirements, export the environment variables, ru
 Each mode invokes its own compiled child graph and five specialist tasks. In live mode each specialist is an independent structured model request; offline mode returns labeled deterministic guidance. The director synthesizes a typed scene plan. All modes are planning workflows that feed the shared production pipeline, not separate deployed Netflix products.
 
 ### Personalized AI Cinema
-[Personalized cinema](docs/graphics/03-personalized.svg)
+![Personalized cinema](docs/graphics/03-personalized.svg)
 Explicit genre preferences, era and user prompt guide taste, story, casting, camera and pacing roles. The system does not infer sensitive attributes or ingest viewing history. Original characters and a bounded scene plan are generated in live mode.
 
 ### Agentic AI Film Studio
-[Studio](docs/graphics/04-studio.svg)
+![Studio](docs/graphics/04-studio.svg)
 Screenwriter, director, production design, sound and editing roles independently prepare recommendations. The synthesis stage outputs action, camera, audio and duration per scene. Human review is required before storyboard rendering. Optional version-pinned media provider jobs now implement image, video, image-to-video, VFX, voice and music generation; operator-validated model contracts and credentials are required.
 
 ### Adaptive Interactive Cinema
-[Interactive cinema](docs/graphics/05-interactive.svg)
+![Interactive cinema](docs/graphics/05-interactive.svg)
 A branch, consequence, continuity, gameplay and ending team designs choices. After approval, selecting a valid choice creates a new immutable-revision boundary, carrying the world bible and selected choice into the new draft. Replanning and new approval are required. No live branching streaming player is claimed.
 
 ### Fictional Universe Intelligence
-[Universe](docs/graphics/06-universe.svg)
+![Universe](docs/graphics/06-universe.svg)
 Lore, timeline, character, franchise and world roles reason over original fictional concepts and supplied evidence. The current rights gate rejects non-original universe identifiers; this is not permission to generate Netflix franchise spin-offs.
 
 ### Nostalgia Cinema
-[Nostalgia](docs/graphics/07-nostalgia.svg)
+![Nostalgia](docs/graphics/07-nostalgia.svg)
 Era, memory, archive, story and restoration specialists use user-supplied context. No private memory access, celebrity replication or actual archive restoration is implemented.
 
 ### Cinema Shorts
-[Shorts](docs/graphics/08-shorts.svg)
+![Shorts](docs/graphics/08-shorts.svg)
 Hook, trailer, portrait framing, caption and series roles plan concise original content. The renderer selects portrait 720×1280 instead of landscape 1280×720. Caption and trailer recommendations are planning artifacts, not generated subtitles or real footage.
 
 ### Entertainment GraphRAG / Discovery
-[Graph retrieval](docs/graphics/09-graphrag.svg)
+![Graph retrieval](docs/graphics/09-graphrag.svg)
 The synthetic catalog contains titles, characters, locations, eras and a fictional universe. Lexical seed matching and bounded two-hop graph traversal produce node IDs, paths and relationship evidence. The director can reason over this context; cited IDs are checked against retrieved evidence. Example: Aurora Station → Mira Vale → Echo Harbor. The local default is lightweight graph-augmented retrieval; configured Neo4j and Qdrant adapters provide graph paths and embedding-based seed retrieval over the original demonstration catalog.
 
 ## Hierarchical orchestration and evaluation
-[Agent runtime](docs/graphics/02-agent-runtime.svg)
+![Agent runtime](docs/graphics/02-agent-runtime.svg)
 
 The parent StateGraph routes by mode to a separately compiled child graph. A dynamic Send fans out five roles, a list reducer merges results, and fan-in joins before the director executes. Four evaluator tasks then examine narrative, cinematic quality, continuity and safety in parallel. Deterministic checks verify duration, unique scene titles, branch choices, evidence IDs and original-content rights. Live scores below 75 or any reported issue trigger repair; the supervisor can rerun the selected mode at most twice. Missing rights or non-original universe rejects immediately. Unresolved issues reject rather than approve. Offline semantic evaluation is explicitly unavailable (null scores), never fabricated. A successful planning run is review-required, not approved. A native LangGraph interrupt persists the pending human decision for the exact project, revision and plan digest; the authenticated review route resumes the checkpoint using Command(resume=...).
 
 Model output uses Pydantic validation. Live mode requires a configured HTTPS OpenAI-compatible chat-completions endpoint, API key and model name. Specialists have one scoped read-only function call over brief, memory or evidence; no arbitrary tool execution or provider URLs are supplied by viewers. Context includes the brief, prior branch memory, retrieved graph evidence and specialist findings. Input is untrusted, and human review is required even with passing evaluation. No automated content moderation certification is claimed. At most 45 model requests per run (5 specialists with up to two requests each + director + 4 evaluators per pass, three passes); configure provider spending and rate limits separately.
 
 ## State, governance and rendering
-[Governance](docs/graphics/10-governance.svg)
+![Governance](docs/graphics/10-governance.svg)
 Authentication maps operator-provisioned bearer tokens to owner IDs. All project operations are owner-scoped. A request idempotency key and payload digest prevent duplicate create mutations. Revision checks prevent approval of stale plans. Rights attestation is an application gate, not legal proof. Review occurs before rendering; no external publishing endpoint exists.
 
-[Job lifecycle](docs/graphics/11-jobs.svg)
+![Job lifecycle](docs/graphics/11-jobs.svg)
 
 The SQLite WAL ledger or optional PostgreSQL ledger uses transactions for project and job state. Jobs are unique by project/revision and claimed before execution. FFmpeg uses argument arrays, fixed font, safe temporary paths and disables text expansion. The output is an MP4 with scene title and action cards; camera/audio fields are recommendations, not rendered footage or audio. The worker atomically replaces the final artifact and marks the revision rendered. Download is authenticated. History snapshots and audit events retain prior revisions; the current demo has no automated retention or deletion endpoint.
 
 ## Deployment and scaling
-[Deployment](docs/graphics/12-deployment.svg)
+![Deployment](docs/graphics/12-deployment.svg)
 Docker Compose runs a non-root API, storyboard worker and media worker sharing a local volume. The API binds to loopback by default. SQLite is appropriate for a single-host private pilot. PostgreSQL is an optional shared ledger, using a correctness-first global transaction lock that is not tuned for Netflix-scale concurrency. Planning is synchronous and a crashed planning request or worker can strand a state; inspect the ledger and recover manually before retrying. Redis-backed request quotas and Prometheus metrics are optional. No automatic lease recovery, end-to-end cross-service trace propagation, OIDC or backup automation is provided. Do not expose publicly without those controls, TLS, secret management, dependency locks, load testing and content review.
 
-[Scale-out roadmap](docs/graphics/14-scale.svg)
+![Scale-out roadmap](docs/graphics/14-scale.svg)
 The optional distributed stack uses PostgreSQL, Temporal job workflows, Kafka outbox delivery, encrypted S3 media, Neo4j/Qdrant retrieval, API OpenTelemetry and Redis request quotas. Hosted GPU model services are configured separately. PostgreSQL, Neo4j, Qdrant and private S3 media adapters are now implemented and optional. Optional Temporal job workflows, Kafka transactional outbox delivery and API OpenTelemetry instrumentation are included. Hosted model providers supply generation compute; a self-hosted GPU fleet is not implemented.
 
 ## Netflix adaptation boundary
-[Netflix adaptation](docs/graphics/13-netflix.svg)
+![Netflix adaptation](docs/graphics/13-netflix.svg)
 
 | Candidate surface | Present implementation | Future authorized integration |
 |---|---|---|
@@ -129,7 +127,7 @@ See [media and infrastructure guide](docs/EXTENDED_RUNTIME.md). Live media is di
 
 ### Media agents and post-production
 
-[Multimodal production](docs/graphics/15-multimodal.svg)
+![Multimodal production](docs/graphics/15-multimodal.svg)
 
 | Component | Execution contract |
 |---|---|
@@ -144,31 +142,31 @@ See [media and infrastructure guide](docs/EXTENDED_RUNTIME.md). Live media is di
 
 These are typed deterministic execution services invoking operator-configured hosted models, not seven extra autonomous LLM agents. Provider jobs record intent before submission and remote prediction ID before polling. Ambiguous submissions stop for operator reconciliation. Generated assets remain private. Final review is distinct from plan approval.
 
-[Continuity](docs/graphics/16-continuity.svg)
+![Continuity](docs/graphics/16-continuity.svg)
 
 The shared world bible and image conditioning support continuity. They do not guarantee facial or character identity across independently generated clips. The UI offers a read-only scene timeline, asset selection and preview, explicit spending confirmation, final review and graph evidence inspection. Interactive choices continue by creating a new project revision; this is not real-time branch streaming or a drag-and-drop nonlinear editor.
 
 ### Hybrid retrieval and taste
 
-[Hybrid graph](docs/graphics/17-hybrid-graph.svg)
+![Hybrid graph](docs/graphics/17-hybrid-graph.svg)
 
 The optional embedding adapter retrieves Qdrant semantic seed IDs; Neo4j combines these with lexical matches and expands a bounded original-content graph. Evidence is constrained to the synthetic catalog. Taste settings are explicitly saved per owner and copied into a project's memory at creation. The original-content graph, not private Netflix data, is supplied to the director. Prior branch choice, world bible, logline and evaluator findings persist across branch revisions. No collaborative-filtering recommender or private viewer taste graph is claimed.
 
 ### Temporal and Kafka
 
-[Durable workflow](docs/graphics/18-durable-runtime.svg)
+![Durable workflow](docs/graphics/18-durable-runtime.svg)
 
 The optional Temporal worker starts a stable workflow ID per queued SQL job, executes a fenced activity and polls provider state. Activities have no automatic retries for ambiguous mutations. The SQL outbox records project state changes in the same transaction. A separate producer delivers to Kafka, acknowledging each event before marking it sent. Delivery is at least once; consumers must deduplicate event_id. This is not a Kafka consumer-based orchestration system. Crashed running/submitting jobs and terminal workflows require manual recovery.
 
 ### MCP and observability
 
-[MCP trust](docs/graphics/19-mcp-trust.svg)
+![MCP trust](docs/graphics/19-mcp-trust.svg)
 
 Run `python -m cineverse.mcp_server` as a local stdio server with a dedicated owner token and API URL. Three read-only tools expose catalog paths, project summaries and asset status. Specialist function calls are separately scoped by role and allow exactly one read-only tool round. The model cannot approve, generate paid media or publish. Prometheus HTTP metrics are available, and optional OTLP instrumentation traces API requests. Full workflow tracing and GPU telemetry are not provided.
 
 ### Distributed deployment
 
-[Deployment candidate](docs/graphics/20-deployment.svg)
+![Deployment candidate](docs/graphics/20-deployment.svg)
 
 `deploy/compose.distributed.yaml` provides PostgreSQL, Redis, Neo4j and Qdrant services and uses a separately configured Temporal server. `deploy/kubernetes.yaml` provides candidate API/worker deployments; supply your actual image, secret, RWX PVC, service network policy and external infrastructure. Set DATABASE_URL, REDIS_URL, NEO4J credentials, S3 settings and the required external provider settings. Do not run legacy polling workers concurrently with the Temporal worker. The sample does not install a full Kubernetes cluster or provision cloud GPU hardware.
 
@@ -200,7 +198,7 @@ See [extended runtime](docs/EXTENDED_RUNTIME.md) and [system design](docs/SYSTEM
 
 The master supervisor is deterministic, the director is a separate synthesis call, and four evaluators run independently in parallel. Execution agents are provider adapters, workers and deterministic services rather than autonomous free-running agents. The single scoped tool per specialist prevents arbitrary tool escalation.
 
-[Checkpointed human approval](docs/graphics/21-review-checkpoint.svg)
+![Checkpointed human approval](docs/graphics/21-review-checkpoint.svg)
 
 The native approval graph uses an interrupt and explicit Command resume. The graph thread ID contains project ID, revision and canonical plan digest. A matching completed checkpoint can be reconciled on exact retry; conflicting decisions fail closed. A separate final-film approval remains SQL-backed.
 
@@ -239,6 +237,8 @@ The local database is trusted-operator storage. A signed document hash is not pr
 
 ### Studio rights, acquisition and talent compensation
 
+![Studio rights and acquisition control plane](docs/graphics/studio-commerce.svg)
+
 See [Studio Rights and Acquisition OS](docs/STUDIO_COMMERCE.md) and [studio_commerce.py](studio_commerce.py).
 
 | Studio module | Actual scope |
@@ -256,6 +256,8 @@ See [Studio Rights and Acquisition OS](docs/STUDIO_COMMERCE.md) and [studio_comm
 Use `studio_commerce.py submit-local` for an existing final-approved local assembly, or `submit` for independently reviewed external productions. Licensing and acquisition agreements, actual digital twin generation and licensed-franchise generation are not provided.
 
 ### Video intelligence and celebrity creative analytics
+
+![Video intelligence feedback architecture](docs/graphics/video-intelligence.svg)
 
 See [baseline implementation](video_intelligence.py), [video intelligence architecture](docs/VIDEO_INTELLIGENCE.md), [advanced implementation](video_intelligence_advanced.py) and [advanced runbook](docs/ADVANCED_VIDEO_INTELLIGENCE.md).
 
