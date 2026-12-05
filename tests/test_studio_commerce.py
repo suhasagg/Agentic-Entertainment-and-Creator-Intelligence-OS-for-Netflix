@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from studio_commerce import Studio
 
@@ -17,7 +18,8 @@ class StudioTest(unittest.TestCase):
     def test_acquisition_receipt_and_revocation(self):
         m=self.s.submit(self.m,self.v)
         self.s.acquisition(dict(id=m["id"],buyer="studio",agreement_hash="e"*64,signed_acquisition_reviewed=True,manifest_hash=m["manifest_hash"],territories=m["territories"],languages=m["languages"],window_start=m["window_start"],window_end=m["window_end"]),self.v)
-        self.assertEqual(self.s.handoff_studio(m["id"],self.v)["status"],"not_uploaded")
+        with patch("compliance.require_commercial_gate",return_value={"status":"operator_gate_pass_not_platform_approval"}):
+            self.assertEqual(self.s.handoff_studio(m["id"],self.v)["status"],"not_uploaded")
         r=self.s.studio_receipt(dict(id="receipt",submission=m["id"],buyer="studio",report_hash="f"*64,final_net_receipt_verified=True,amount=1001,currency="USD",start="2020-01-01",end="2020-01-31"))
         self.assertEqual([250,751],[a["minor_units"] for a in r["allocations"]])
         self.s.studio_settlement(dict(id="receipt",currency="USD",allocations=r["allocations"],evidence="1"*64,external_payment_verified=True))
