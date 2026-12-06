@@ -347,3 +347,37 @@ The committed baseline and advanced modules include regression tests for retenti
 For the rights and revenue workflow run `python commerce.py --help`; test with `python -m unittest discover -s tests -p test_commerce.py`.
 
 For studio acquisition run `python studio_commerce.py --help`; test with `python -m unittest discover -s tests -p test_studio_commerce.py`.
+
+
+## Copyright and Monetization Compliance Engine
+
+![Copyright and monetization compliance control plane](docs/graphics/compliance-workflow.svg)
+
+[Compliance runbook and authoritative policy references](docs/COMPLIANCE.md) · [Implementation](compliance.py) · [Regression fixtures](tests/test_compliance.py)
+
+A separate trusted-operator compliance ledger binds a current, independently reviewed policy snapshot and asset permissions to an exact final video and release manifest. All applicable checks must pass; missing evidence, expired or superseded snapshots, revoked rights, unresolved claims, wrong scope or changed media hold release. This is a conservative internal workflow, not a legal determination or platform approval.
+
+| Policy / control | Current implementation |
+|---|---|
+| YouTube Partner Program | Review current account eligibility and monetization access using official evidence; no threshold-only approval. |
+| Reused and inauthentic content | Evidence-backed originality and channel review distinct from copyright; local reference candidate screening. |
+| Meta Partner and Content Monetization | Account/program standing, originality, IP, brand and native labeling review. |
+| Runway commercial usage and terms | Review generation/provider terms, usage restrictions and applicable branding; third-party rights remain separate. |
+| Copyright infringement detection | Local SHA-256 and sampled visual average-hash matching against authorized references; candidates, not infringement determinations. |
+| Celebrity digital replica and voice | Separate scoped likeness and voice grants with reviewer, expiry, territory and evidence. |
+| Music and soundtrack | Composition/synchronization and master-recording grants both required when music is declared. |
+| Trademark and publicity | Explicit brand-use grant when declared; no deceptive endorsement; territorial legal review. |
+| Advertising suitability and eligibility | Independent review of final content and platform suitability, not guaranteed ad revenue. |
+| AI disclosure and sponsorship | Explicit declarations; native label/readiness required when applicable; public YouTube adapter sends supported fields. |
+| C2PA and provenance | Exact video hash, reviewed external verifier report and manifest digest; failed verification blocks release. Not native C2PA cryptographic validation. |
+| DMCA notice, takedown and counter-notice | Local case state machine and verified legal closure; unresolved copyright, voice, trademark or other claims hold affected assets. No automated legal notices or statutory deadline calculation. |
+| Revenue disputes | Claim and resolution ledger with verified evidence; no payment escrow or automatic reversal. |
+| Policy version tracking | Immutable operator-reviewed sources, version/retrieval date, expiry and evidence hash; newer applicable snapshot requires fresh review. No web crawler. |
+| Jurisdiction and territorial compliance | Explicit reviewed jurisdiction checks and scope; worldwide rights required for public social publishing without geofencing. |
+| Invalid advertising traffic | Authorized daily aggregate view and click-ratio anomaly triage; review required, not verified bot detection. |
+
+### Repository integration
+
+The commercial YouTube adapter requires the gate. Studio handoff in studio_commerce.py requires the approved submission manifest, buyer as channel, exact final film, synthetic declaration, territory set and full contract window to match clearance. The gate does not provide a Netflix integration or allow licensed generation through the existing original-only creative engine.
+
+Set `CINEVERSE_COMPLIANCE_DB` for the integrated release paths. Use a separate private database from the commercial ledger. Run `python compliance.py --help` and `python -m unittest discover -s tests -p test_compliance.py`. Real policy reviews, signed licences, permissioned references, channel evidence, provider credentials and external legal/technical validation are required. No automatic Content ID, legal service, platform-approved monetization, C2PA signing, real royalty payment, or production certification is claimed. All existing README graphics and detailed creative intelligence documentation remain intact.
